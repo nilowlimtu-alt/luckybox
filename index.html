@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Lucky Mystery Box</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Pyidaungsu&display=swap');
+
+        body {
+            background-color: #3b3053;
+            font-family: 'Pyidaungsu', sans-serif;
+            overflow-x: hidden;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0;
+            touch-action: manipulation;
+        }
+
+        .box-wrapper {
+            position: relative;
+            width: 180px;
+            height: 180px;
+            margin: 0 auto;
+            cursor: pointer;
+        }
+
+        .mystery-box {
+            width: 100%;
+            height: 100%;
+            background: #ffb800;
+            border: 5px solid #ff6b00;
+            border-radius: 25px;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 100px;
+            color: white;
+            font-weight: bold;
+            z-index: 2;
+        }
+
+        .box-lid {
+            position: absolute;
+            top: -5px;
+            left: -10px;
+            width: calc(100% + 20px);
+            height: 35px;
+            background: #ff6b00;
+            border-radius: 10px;
+            z-index: 3;
+            transition: all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .box-wrapper.open .box-lid {
+            transform: translateY(-80px) rotateX(110deg);
+            opacity: 0;
+        }
+
+        .box-wrapper.open .mystery-box {
+            animation: shake 0.5s ease-in-out forwards;
+        }
+
+        @keyframes shake {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.1) rotate(5deg); }
+            100% { transform: scale(1.1) rotate(0); }
+        }
+
+        .rays {
+            display: none;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 400px;
+            height: 400px;
+            background: radial-gradient(circle, rgba(255,255,255,0.8) 0%, rgba(255,215,0,0) 70%);
+            transform: translate(-50%, -50%);
+            z-index: 1;
+            border-radius: 50%;
+        }
+
+        .box-wrapper.open .rays {
+            display: block;
+            animation: spin 10s linear infinite;
+        }
+
+        @keyframes spin {
+            from { transform: translate(-50%, -50%) rotate(0deg); }
+            to { transform: translate(-50%, -50%) rotate(360deg); }
+        }
+
+        .custom-input {
+            background: rgba(0, 0, 0, 0.2);
+            border: 2px solid #ff00ff;
+            border-radius: 15px;
+            color: white;
+            text-align: center;
+            font-size: 1.2rem;
+            padding: 15px;
+            width: 100%;
+        }
+
+        .open-btn {
+            background: linear-gradient(to right, #ff2d85, #ff5e62);
+            border-radius: 15px;
+            color: white;
+            font-weight: bold;
+            font-size: 1.5rem;
+            padding: 12px;
+            width: 100%;
+            margin-top: 15px;
+            box-shadow: 0 4px 15px rgba(255, 45, 133, 0.3);
+            transition: transform 0.2s;
+        }
+
+        .open-btn:active { transform: scale(0.95); }
+
+        .telegram-btn {
+            background-color: #0088cc;
+            border-radius: 12px;
+            color: white;
+            padding: 12px;
+            font-size: 0.9rem;
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .withdraw-btn {
+            background-color: #2ecc71;
+            border-radius: 12px;
+            color: white;
+            padding: 12px;
+            font-size: 0.9rem;
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .prize-tag {
+            position: fixed;
+            top: -150px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: white;
+            color: #ff2d85;
+            padding: 15px 30px;
+            border-radius: 30px;
+            font-weight: bold;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            z-index: 100;
+            transition: top 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            text-align: center;
+            min-width: 280px;
+        }
+
+        .prize-tag.show { top: 30px; }
+
+        .loader {
+            border: 3px solid rgba(255,255,255,0.3);
+            border-top: 3px solid white;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            animation: spinLoader 1s linear infinite;
+            display: none;
+            margin-left: 10px;
+        }
+
+        @keyframes spinLoader {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="prizeTag" class="prize-tag">
+        <div class="text-lg">🎉 ဂုဏ်ယူပါတယ်! 🎉</div>
+        <div class="text-2xl my-1">သင် <span id="prizeValue">0</span> ရရှိပါတယ်</div>
+        <div class="text-xs text-gray-500 mt-2 font-bold bg-yellow-100 py-1 rounded">📸 Screenshot ရိုက်ပြီး ငွေထုတ်ယူပါ</div>
+    </div>
+
+    <div class="w-full max-w-sm px-6 text-center">
+        <h1 class="text-4xl font-bold text-white mb-1 tracking-wider uppercase">MYSTERY BOX</h1>
+        <p class="text-blue-200 text-sm mb-10 opacity-90">ကံစမ်းမဲကုဒ်ထည့်ပြီး လက်ဆောင်များရယူပါ</p>
+
+        <div class="relative mb-14 h-48 flex items-center justify-center">
+            <div id="boxContainer" class="box-wrapper">
+                <div class="rays"></div>
+                <div class="box-lid"></div>
+                <div class="mystery-box">?</div>
+            </div>
+        </div>
+
+        <div class="space-y-4">
+            <input type="text" id="codeInput" placeholder="ကုဒ်နံပါတ်ထည့်ပါ..." class="custom-input focus:outline-none">
+            
+            <button id="openBtn" onclick="handleOpen()" class="open-btn flex items-center justify-center">
+                <span>OPEN</span>
+                <div id="loader" class="loader"></div>
+            </button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4 mt-8">
+            <a href="https://t.me/luckyyy777bot" target="_blank" class="telegram-btn">
+                <i class="fab fa-telegram-plane"></i>
+                <span>ကုဒ်တောင်းရန်</span>
+            </a>
+            <a href="https://t.me/luckyyy777bot" target="_blank" class="withdraw-btn">
+                <i class="fas fa-wallet"></i>
+                <span>ငွေထုတ်ရန်</span>
+            </a>
+        </div>
+    </div>
+
+    <div id="msgModal" class="fixed inset-0 bg-black/90 hidden items-center justify-center z-[200] p-6">
+        <div class="bg-white rounded-3xl p-8 max-w-xs w-full text-center shadow-2xl">
+            <div id="msgIcon" class="text-6xl mb-4"></div>
+            <h2 id="msgTitle" class="text-2xl font-bold mb-2"></h2>
+            <p id="msgText" class="text-gray-600 mb-8"></p>
+            <button onclick="closeModal()" class="w-full bg-pink-600 text-white py-3 rounded-2xl font-bold active:scale-95 transition">ပိတ်မည်</button>
+        </div>
+    </div>
+
+    <script>
+        // သတိပြုရန်: သင်၏ Apps Script Web App URL ကို အောက်တွင် ထည့်ပေးရန် လိုအပ်ပါသည်။
+        const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxX7LzwtVdKhGoRs6pnSZaT33jCenVVsJkbSQlCubRYXkPaJRTC1IIj6olEkPFE2xxAQA/exec"; 
+
+        const boxContainer = document.getElementById('boxContainer');
+        const prizeTag = document.getElementById('prizeTag');
+        const prizeValue = document.getElementById('prizeValue');
+        const openBtn = document.getElementById('openBtn');
+        const loader = document.getElementById('loader');
+
+        let isOpening = false;
+
+        async function handleOpen() {
+            const code = document.getElementById('codeInput').value.trim().toUpperCase();
+            
+            if (!code) {
+                showModal('🧐', 'အမှား!', 'ကျေးဇူးပြု၍ ကုဒ်အရင်ထည့်ပေးပါ');
+                return;
+            }
+
+            if (isOpening) return;
+            isOpening = true;
+            openBtn.disabled = true;
+            loader.style.display = 'block';
+
+            try {
+                const result = await verifyWithServer(code);
+
+                if (result.success) {
+                    executeOpeningSequence(result.prize);
+                } else {
+                    showModal('❌', 'မရပါ!', result.message);
+                    resetUI();
+                }
+            } catch (error) {
+                showModal('📡', 'Error', 'စနစ်ချို့ယွင်းနေပါသည် (သို့မဟုတ်) SCRIPT_URL ထည့်ရန် မေ့နေပါသည်။');
+                resetUI();
+            }
+        }
+
+        async function verifyWithServer(code) {
+            if (!SCRIPT_URL) {
+                // SCRIPT_URL မထည့်ရသေးပါက Simulation ဖြင့် ပြမည်
+                return new Promise(res => {
+                    setTimeout(() => {
+                        const r = Math.random() * 100;
+                        let p = r < 40 ? "ဗလာ" : (r < 70 ? "500" : (r < 90 ? "1000" : (r < 99 ? "3000" : "5000")));
+                        res({ success: true, prize: p });
+                    }, 1500);
+                });
+            }
+            
+            const response = await fetch(SCRIPT_URL, {
+                method: 'POST',
+                body: JSON.stringify({ code: code })
+            });
+            return await response.json();
+        }
+
+        function executeOpeningSequence(prize) {
+            boxContainer.classList.add('open');
+
+            setTimeout(() => {
+                confetti({
+                    particleCount: 200,
+                    spread: 80,
+                    origin: { y: 0.6 },
+                    colors: ['#ff2d85', '#ffb800', '#ffffff', '#00ff00']
+                });
+
+                prizeValue.innerText = prize === "ဗလာ" ? prize : prize + " ကျပ်";
+                prizeTag.classList.add('show');
+
+                // ပေါက်မဲဖြစ်လျှင် (ဗလာ မဟုတ်လျှင်) ပိုမိုလှပသော မီးရှူးမီးပန်းပြခြင်း
+                if (prize !== "ဗလာ") {
+                    const duration = 2 * 1000;
+                    const end = Date.now() + duration;
+                    (function frame() {
+                        confetti({ particleCount: 2, angle: 60, spread: 55, origin: { x: 0 } });
+                        confetti({ particleCount: 2, angle: 120, spread: 55, origin: { x: 1 } });
+                        if (Date.now() < end) requestAnimationFrame(frame);
+                    }());
+                }
+
+                // ၅ စက္ကန့်အကြာမှ Reset လုပ်ခြင်း (Screenshot ရိုက်ဖို့ အချိန်ပေးခြင်း)
+                setTimeout(() => {
+                    resetUI();
+                }, 7000);
+            }, 600);
+        }
+
+        function resetUI() {
+            isOpening = false;
+            openBtn.disabled = false;
+            loader.style.display = 'none';
+            document.getElementById('codeInput').value = "";
+            boxContainer.classList.remove('open');
+            prizeTag.classList.remove('show');
+        }
+
+        function showModal(icon, title, text) {
+            document.getElementById('msgIcon').innerText = icon;
+            document.getElementById('msgTitle').innerText = title;
+            document.getElementById('msgText').innerText = text;
+            document.getElementById('msgModal').style.display = 'flex';
+        }
+
+        function closeModal() {
+            document.getElementById('msgModal').style.display = 'none';
+        }
+    </script>
+</body>
+</html>
